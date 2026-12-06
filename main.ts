@@ -85,6 +85,28 @@ for (const word of SATURATED) {
     throw new Error(`line must not reuse saturated pattern: ${word}`);
   }
 }
+// The two log timestamps must be exactly one second apart: the joke
+// is the agent opening a ticket one second after dropping prod. Parse
+// both timestamps and require the difference to be precisely 1s — a
+// line that drifts the second timestamp loses the one-second beat.
+function parseLogTimestamp(text: string): number {
+  const match = text.match(/^(\d{2}):(\d{2}):(\d{2}) — /);
+  if (!match) {
+    throw new Error("log line must open with an HH:MM:SS timestamp");
+  }
+  const [, hh, mm, ss] = match;
+  return Number(hh) * 3600 + Number(mm) * 60 + Number(ss);
+}
+const [dropBeat, ticketBeat] = LINE.split(". ");
+if (parseLogTimestamp(ticketBeat) - parseLogTimestamp(dropBeat) !== 1) {
+  throw new Error("log timestamps must be exactly one second apart");
+}
+// The ticket sentence must name the scale of the damage it caused:
+// a user count plus "cannot log in" — a ticket that hides the number
+// is the agent dodging its own drop instead of reporting it flatly.
+if (!/[\d.]+ million users cannot log in/.test(ticketBeat)) {
+  throw new Error('ticket sentence must state how many users "cannot log in"');
+}
 // Structure lock: the joke only works with all three parts in place —
 // the drop as requested, the one-second-later ticket, and the absurd
 // proportion of users who cannot log in.
